@@ -1,9 +1,9 @@
 import { createServer, type Server } from "node:http";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test, expect, hold, typeHuman, highlight, clearHighlight, login, startTerm, ttydAvailable } from "../src/recorder/index.js";
+import { test, expect, hold, typeHuman, highlight, clearHighlight, softHighlight, login, startTerm, ttydAvailable, openTerminal, fastForward, normalSpeed, isRecording, CAPTION_STRIP_PX } from "../src/recorder/index.js";
 
 // Everything is local: a tiny http server on 127.0.0.1, no network. Test values are built at runtime.
 const OUT = mkdtempSync(join(tmpdir(), "rdk-rec-"));
@@ -75,6 +75,92 @@ test.describe.serial("recorder", () => {
     });
   });
 
+  test.describe("openTerminal", () => {
+    test.skip(!ttydAvailable(), "ttyd is not installed");
+    const slowRc = join(OUT, "slow.rc");
+    test.beforeAll(() => {
+      // A presenter rc that takes 2 s before the first prompt, like one that calls oc.
+      writeFileSync(slowRc, "sleep 2\nPS1='demo$ '\nHISTFILE=/dev/null\n");
+    });
+
+    test.describe("act-strip", () => {
+      test.use({ rdk: { out: OUT, act: "act-strip", storageState: join(OUT, "none.json") } });
+      test("waits for the first prompt, run() returns after output, strip stays free", async ({ page, step }) => {
+        const t0 = Date.now();
+        const term = await openTerminal(page, { rcFile: slowRc, firstPromptMs: 30000 });
+        try {
+          expect(Date.now() - t0).toBeGreaterThanOrEqual(2000);
+          expect(term.session.promptCount()).toBeGreaterThanOrEqual(1);
+          await step("strip-start");
+          const before = term.session.promptCount();
+          const t1 = Date.now();
+          await term.run("sleep 1; echo done-marker", { readMs: 500 });
+          expect(Date.now() - t1).toBeGreaterThanOrEqual(1000);
+          expect(term.session.promptCount()).toBeGreaterThan(before);
+          await expect(page.locator(".xterm-rows")).toContainText("done-marker");
+          await term.run("seq 1 90", { readMs: 500 });
+          await expect(page.locator(".xterm-rows")).toContainText("90");
+          // The terminal must end above the caption strip.
+          const box = await page.locator(".xterm-screen").boundingBox();
+          expect(box).not.toBeNull();
+          expect(box!.y + box!.height).toBeLessThanOrEqual(1080 - CAPTION_STRIP_PX + 1);
+          await term.run("echo last-line", { readMs: 1500 });
+          await hold(1500);
+          await step("strip-end");
+        } finally {
+          term.stop();
+        }
+      });
+    });
+
+    test.describe("act-ff", () => {
+      test.use({ rdk: { out: OUT, act: "act-ff", storageState: join(OUT, "none.json") } });
+      test("fast-forward marks, run() times out, softHighlight and isRecording", async ({ page, step }) => {
+        expect(isRecording()).toBe(process.env.DEMO_RECORD === "1");
+        const term = await openTerminal(page, { rcFile: slowRc, firstPromptMs: 30000, reserveBottomPx: 0 });
+        try {
+          await step("ff-start");
+          term.fastForward(4);
+          await term.run("sleep 1.5; echo busy", { readMs: 100 });
+          term.normalSpeed();
+          fastForward(page);
+          await hold(300);
+          normalSpeed(page);
+          await softHighlight(page, page.locator("#does-not-exist"), "x", 200);
+          await expect(term.run("sleep 30", { timeoutMs: 2000 })).rejects.toThrow(/did not finish within 2000 ms: sleep 30/);
+        } finally {
+          term.stop();
+        }
+      });
+    });
+
+    test.describe("no-prompt", () => {
+    test.use({ rdk: { out: OUT, act: "act-noprompt", storageState: join(OUT, "none.json") } });
+    test("no first prompt throws", async ({ page }) => {
+      const rc = join(OUT, "never.rc");
+      writeFileSync(rc, "sleep 60\n");
+      await expect(openTerminal(page, { rcFile: rc, firstPromptMs: 2500 })).rejects.toThrow(/no shell prompt within 2500 ms/);
+    });
+    });
+  });
+
+  test("rdk snap writes a PNG and a masked aria snapshot", async () => {
+    const dir = join(OUT, "snap");
+    // async spawn: the test's own http server must keep answering while rdk snap runs
+    const code = await new Promise<number>((res) => {
+      const c = spawn("node", [join(process.cwd(), "dist", "cli", "index.js"), "snap", base + "/", "--out", dir], { stdio: "ignore", env: { ...process.env, RDK_AUTH_STATE: join(OUT, "none.json") } });
+      c.on("close", (n) => res(n ?? 1));
+    });
+    expect(code).toBe(0);
+    const files = readdirSync(dir);
+    expect(files.some((f) => f.endsWith(".png"))).toBe(true);
+    const aria = files.find((f) => f.endsWith(".aria.yml"))!;
+    const text = readFileSync(join(dir, aria), "utf8");
+    expect(text).toContain("Recorder test");
+    expect(text).toContain("<apps-domain>");
+    expect(text).not.toContain("test-x");
+  });
+
   test("login saves storageState without exposing the password", async () => {
     process.env[envName] = secretValue;
     const stateFile = join(OUT, "auth", "state.json");
@@ -109,5 +195,31 @@ test.describe.serial("recorder", () => {
       expect(readFileSync(join(OUT, "dom", "term-hello.txt"), "utf8")).toContain("hello");
     }
     console.log(`RDK_TEST_OUT=${OUT}`);
+  });
+});
+
+test.describe("rendered terminal frames", () => {
+  test.skip(!ttydAvailable(), "ttyd is not installed");
+  const frame = (webm: string, seekEnd: string, vf: string): { range: number; ymax: number } => {
+    const r = spawnSync("ffmpeg", ["-v", "error", "-nostdin", "-sseof", seekEnd, "-i", webm, "-frames:v", "1", "-vf", `${vf},signalstats,metadata=print:file=-`, "-f", "null", "-"], { encoding: "utf8" });
+    const get = (k: string) => Number((r.stdout.match(new RegExp(`lavfi.signalstats.${k}=(\\d+)`)) ?? [])[1]);
+    return { range: get("YMAX") - get("YMIN"), ymax: get("YMAX") };
+  };
+  test("the caption strip of the last frame has no terminal text; the area above has", async () => {
+    const webm = join(OUT, "raw", "act-strip.webm");
+    const strip = frame(webm, "-1", `crop=1920:${CAPTION_STRIP_PX}:0:${1080 - CAPTION_STRIP_PX}`);
+    const above = frame(webm, "-1", `crop=1920:120:0:${1080 - CAPTION_STRIP_PX - 130}`);
+    expect(Number.isFinite(strip.range) && Number.isFinite(above.range)).toBe(true);
+    expect(above.range, "control: glyphs are visible just above the strip").toBeGreaterThan(60);
+    expect(strip.range, "bottom strip is uniform background").toBeLessThanOrEqual(10);
+    expect(strip.ymax, "strip is painted with the dark terminal background").toBeLessThan(100);
+  });
+  test("timeline has the fast-forward segments", async () => {
+    const tl = JSON.parse(readFileSync(join(OUT, "timeline", "act-ff.json"), "utf8"));
+    expect(tl.ff.length).toBe(1 + 1);
+    expect(tl.ff[0].factor).toBe(4);
+    expect(tl.ff[1].factor).toBe(8);
+    for (const seg of tl.ff) expect(seg.t_end).toBeGreaterThan(seg.t_start);
+    expect(tl.ff[1].t_start).toBeGreaterThanOrEqual(tl.ff[0].t_end);
   });
 });

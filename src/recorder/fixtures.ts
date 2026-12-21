@@ -2,6 +2,7 @@ import { test as base, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { DEFAULT_STATE_FILE } from "./auth.js";
+import { assertOutputDirSafe } from "./guard.js";
 import { installHighlight } from "./highlight.js";
 import { installMask, maskText, type MaskOptions } from "./mask.js";
 import { TimelineLogger } from "./storyboard.js";
@@ -25,6 +26,7 @@ export const test = base.extend<{ rdk: RdkOptions; page: Page; step: StepFn }, {
     const out = rdk.out ?? process.env.RDK_OUT ?? "recording/out";
     const act = rdk.act ?? process.env.RDK_ACT ?? basename(testInfo.file).replace(/\.spec\.[cm]?[jt]s$/, "");
     const rawDir = join(out, "raw");
+    assertOutputDirSafe(testInfo.project.outputDir, rawDir);
     mkdirSync(rawDir, { recursive: true });
     const state = rdk.storageState ?? process.env.RDK_AUTH_STATE ?? DEFAULT_STATE_FILE;
     const ctx = await browser.newContext({

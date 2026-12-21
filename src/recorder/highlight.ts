@@ -1,4 +1,5 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
+import { hold } from "./beats.js";
 
 const HL_ID = "__rdk_highlight__";
 
@@ -49,4 +50,19 @@ export async function highlight(page: Page, locator: Locator, label = ""): Promi
 export async function clearHighlight(page: Page): Promise<void> {
   await page.evaluate(HL_SCRIPT);
   await page.evaluate(() => (window as any).__rdkHl.clear());
+}
+
+/**
+ * Highlight an element when it shows up within 4 s; otherwise just hold the beat (a real dashboard's DOM
+ * can differ from the one the spec was written against). Always holds `ms` and clears the box.
+ */
+export async function softHighlight(page: Page, locator: Locator, label = "", ms = 3000): Promise<void> {
+  try {
+    await locator.first().waitFor({ timeout: 4000 });
+    await highlight(page, locator.first(), label);
+    await hold(ms);
+    await clearHighlight(page);
+  } catch {
+    await hold(ms);
+  }
 }

@@ -4,4 +4,7 @@ export * from "./highlight.js";
 export * from "./mask.js";
 export * from "./auth.js";
 export * from "./term.js";
+export * from "./terminal.js";
+export * from "./layout.js";
 export * from "./fixtures.js";
+export { assertOutputDirSafe } from "./guard.js";
