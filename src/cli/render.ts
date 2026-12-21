@@ -6,6 +6,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { validateStoryboardFile } from "./validate.js";
+import { CAPTION_BOTTOM_PX } from "../recorder/layout.js";
+import { FF_OPEN_END, checkSegments, mergeSegments } from "./ffplan.js";
+import type { FastForwardSegment } from "../recorder/storyboard.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -24,7 +27,10 @@ Usage: rdk render [options]
   --no-publish        do not copy to \${RDK_DEMOVIDEOS:-~/DemoVideos}/<demo>/<version>/
 
 Requires: ffmpeg + ffprobe, and Playwright chromium (npx playwright install chromium).
-Timeline file: {"steps":[{"id":"<step id>","t_start":<seconds from act video start>}]}
+Timeline file: {"steps":[{"id":"<step id>","t_start":<seconds from act video start>}],
+               "ff":[{"t_start":<s>,"t_end":<s>,"factor":<n>}]}   (ff optional: spans played faster with a badge)
+Storyboard fast_forward: <factor> on an act or a step also speeds that span (recorded ff segments win).
+Writes <out>/<demo>-<version>.mp4, .srt and <demo>-<version>-sheet.png (contact sheet, not published).
 `;
 
 interface Opts {
@@ -71,6 +77,9 @@ function logoTag(path?: string): string {
   return `<img class="logo" src="data:${mime};base64,${readFileSync(path).toString("base64")}">`;
 }
 const extname = (p: string) => (p.includes(".") ? p.slice(p.lastIndexOf(".")) : "");
+
+const fmtFactor = (f: number) => String(Math.round(f * 100) / 100);
+const badgeKey = (f: number) => fmtFactor(f).replace(".", "_");
 
 function findRaw(rawDir: string, act: string): string | undefined {
   for (const ext of ["webm", "mp4", "mkv", "mov"]) {
@@ -140,6 +149,7 @@ export async function renderCmd(args: string[]): Promise<number> {
   const work = mkdtempSync(join(tmpdir(), "rdk-render-"));
   mkdirSync(join(work, "cards"));
   mkdirSync(join(work, "captions"));
+  const badgeFactors = new Set<number>();
   const jobs: Array<{ file: string; tpl: string; vars: Record<string, string>; transparent: boolean }> = [];
   const font = fontCss();
   const tplDir = join(root, "render", "templates");
@@ -161,6 +171,7 @@ export async function renderCmd(args: string[]): Promise<number> {
     for (const s of tl.steps ?? []) starts.set(s.id, Number(s.t_start));
     plan.push(["ACT", act.id, resolve(raw)].join("\t"));
     let prev = -1;
+    const stepStarts: number[] = [];
     for (const step of act.steps as any[]) {
       const t = starts.get(step.id);
       if (t === undefined || !Number.isFinite(t)) {
@@ -172,16 +183,51 @@ export async function renderCmd(args: string[]): Promise<number> {
         return 1;
       }
       prev = t;
+      stepStarts.push(t);
       const base = join(work, "captions", `${act.id}__${step.id}`);
       writeFileSync(`${base}.txt`, `${step.caption}\n`);
       jobs.push({
         file: `${base}.png`,
         tpl: tpl("caption.html"),
-        vars: { FONT_CSS: font, CAPTION: multi(step.caption) },
+        vars: {
+          FONT_CSS: font,
+          CAPTION: multi(step.caption),
+          BOTTOM: String(CAPTION_BOTTOM_PX),
+          KIND: step.kind === "explain" ? "explain" : "",
+          ICON: step.kind === "explain" ? '<span class="ico">i</span>' : "",
+        },
         transparent: true,
       });
       plan.push(["STEP", act.id, step.id, String(t), `${base}.png`, `${base}.txt`, String(step.min_hold ?? 0)].join("\t"));
     }
+    // Sped-up spans: recorded in the timeline, plus declared `fast_forward` on steps and the act.
+    let segs: FastForwardSegment[];
+    try {
+      segs = checkSegments((tl.ff ?? []) as FastForwardSegment[], `timeline ${act.id}.json`);
+      const declared: FastForwardSegment[] = [];
+      (act.steps as any[]).forEach((step, i) => {
+        if (step.fast_forward) {
+          declared.push({ t_start: stepStarts[i], t_end: i + 1 < stepStarts.length ? stepStarts[i + 1] : FF_OPEN_END, factor: step.fast_forward });
+        }
+      });
+      segs = mergeSegments(segs, declared.filter((d) => d.t_end > d.t_start));
+      if (act.fast_forward) segs = mergeSegments(segs, [{ t_start: 0, t_end: FF_OPEN_END, factor: act.fast_forward }]);
+    } catch (e) {
+      console.error(`rdk render: ${(e as Error).message}`);
+      return 1;
+    }
+    for (const g of segs) {
+      badgeFactors.add(g.factor);
+      plan.push(["FF", act.id, String(g.t_start), String(g.t_end), String(g.factor), join(work, "captions", `badge-${badgeKey(g.factor)}.png`)].join("\t"));
+    }
+  }
+  for (const f of badgeFactors) {
+    jobs.push({
+      file: join(work, "captions", `badge-${badgeKey(f)}.png`),
+      tpl: tpl("badge.html"),
+      vars: { FONT_CSS: font, LABEL: `${fmtFactor(f)}\u00d7 sped up` },
+      transparent: true,
+    });
   }
   const logo = logoTag(o.logo);
   jobs.push({
