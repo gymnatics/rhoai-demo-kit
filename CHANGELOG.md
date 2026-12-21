@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Highlights follow their element: the box is repositioned every animation frame (scrolling, re-layout, content inserted above), is drawn only once the element's position is stable, and hides if the element is removed. Previously the box kept the position from the moment it was drawn, so it drifted on auto-refreshing pages such as log views.
+
 ## 0.3.1
 
 - Terminal acts: disable ttyd's resize overlay (a "157x36"-style box appeared when the terminal is resized for the caption strip). The recorder test records any size overlay shown during `openTerminal` and fails on one.
