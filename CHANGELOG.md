@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0
+
+- `openTerminal(page, {rcFile, cwd, env, firstPromptMs, fontSize, reserveBottomPx})` returns
+  `{run, stop, fastForward, normalSpeed}`. It waits for the first shell prompt (throws if none) and
+  `run()` types a command, waits until the prompt returns (throws on timeout) and holds for reading
+  (`readMs` 3 s, capped by `maxReadMs` 7 s). Built on `startTerm({promptStamp: true})`: a generated wrapper
+  rc sources the user rc, then chains `PROMPT_COMMAND` to bump a counter (`promptCount()`).
+- Captions no longer cover the typing line: `openTerminal` reserves a bottom strip
+  (`CAPTION_STRIP_PX` = 200 px) by shrinking the ttyd container and refitting xterm. The caption bar uses
+  the same constants (`src/recorder/layout.ts`); its offset from the bottom edge went from 72 to 40 px.
+- Fast-forward: `fastForward(page|term, factor = 8)` / `normalSpeed()` record `ff` segments in
+  `timeline/<act>.json`; `rdk render` plays them faster (trim + setpts), retimes step captions and the SRT and
+  shows a "sped up" badge. Storyboard `fast_forward: <factor>` on acts and steps does the same declaratively.
+- Storyboard fields `proof_point`, `expect`, `fallback`, `kind: proof|explain`. `explain` captions render in a
+  distinct style (blue bar with an "i"). `rdk runsheet` prints the storyboard as a Markdown table.
+- `softHighlight`, `isRecording`, and a fixture guard that throws when Playwright's `outputDir` is,
+  contains or is inside `<out>/raw` (Playwright would delete the recorded acts).
+- `rdk render` writes `<demo>-<version>-sheet.png` (contact sheet, not published). Caption overlays no longer
+  show two captions on the boundary frame.
+- `rdk snap <url...>` (PNG + masked aria snapshot per URL) and `rdk record` (login, reset, record acts,
+  render, redact; `bin/rdk-record.sh`).
+- CI installs ttyd so the terminal recorder tests run; `tests/record.test.sh` added.
+
 ## 0.2.0
 
 - Recorder, exported as `@gymnatics/rhoai-demo-kit/recorder` with type declarations:
