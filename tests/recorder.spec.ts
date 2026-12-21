@@ -58,6 +58,34 @@ test.describe.serial("recorder", () => {
     });
   });
 
+  test.describe("highlight tracking", () => {
+    test.use({ rdk: { out: OUT, act: "act-hl", storageState: join(OUT, "none.json") } });
+    test("the box follows its element through layout changes and scrolling, and hides when it is removed", async ({ page }) => {
+      await page.goto(base + "/");
+      await page.evaluate(() => { document.body.style.minHeight = "4000px"; });
+      await highlight(page, page.locator("#host"), "tracked");
+      const gap = async () => page.evaluate(() => {
+        const b = document.getElementById("__rdk_highlight__")!.getBoundingClientRect();
+        const e = document.getElementById("host")!.getBoundingClientRect();
+        return Math.abs((b.y + 6) - e.y) + Math.abs((b.x + 6) - e.x);
+      });
+      expect(await gap()).toBeLessThan(2);
+      await page.evaluate(() => {
+        const filler = document.createElement("div");
+        filler.style.height = "300px";
+        document.body.insertBefore(filler, document.body.firstChild);
+        window.scrollBy(0, 120);
+      });
+      await page.waitForTimeout(200);
+      expect(await gap()).toBeLessThan(2);
+      await page.evaluate(() => document.getElementById("host")!.remove());
+      await page.waitForTimeout(200);
+      expect(await page.evaluate(() => getComputedStyle(document.getElementById("__rdk_highlight__")!).display)).toBe("none");
+      await clearHighlight(page);
+      expect(await page.locator("#__rdk_highlight__").count()).toBe(0);
+    });
+  });
+
   test.describe("terminal act", () => {
     test.skip(!ttydAvailable(), "ttyd is not installed");
     test.use({ rdk: { out: OUT, act: "act-term", storageState: join(OUT, "none.json") } });

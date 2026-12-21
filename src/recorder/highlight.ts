@@ -7,15 +7,12 @@ const HL_ID = "__rdk_highlight__";
 const HL_SCRIPT = `(() => {
   if (window.__rdkHl) return;
   window.__rdkHl = {
-    box(r, label) {
-      this.clear();
-      const root = document.documentElement;
-      if (!root) return;
+    raf: 0,
+    make(label) {
       const d = document.createElement("div");
       d.id = "${HL_ID}";
       d.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;" +
-        "border:4px solid #ee0000;border-radius:6px;box-shadow:0 0 0 3px rgba(238,0,0,.25);" +
-        "left:" + (r.x - 6) + "px;top:" + (r.y - 6) + "px;width:" + (r.width + 12) + "px;height:" + (r.height + 12) + "px";
+        "border:4px solid #ee0000;border-radius:6px;box-shadow:0 0 0 3px rgba(238,0,0,.25);display:none";
       if (label) {
         const l = document.createElement("span");
         l.textContent = label;
@@ -23,9 +20,36 @@ const HL_SCRIPT = `(() => {
           "font:700 18px/1 'Red Hat Text',Arial,sans-serif;padding:6px 10px;border-radius:4px;white-space:nowrap";
         d.appendChild(l);
       }
-      root.appendChild(d);
+      document.documentElement.appendChild(d);
+      return d;
+    },
+    place(d, r) {
+      d.style.left = (r.x - 6) + "px"; d.style.top = (r.y - 6) + "px";
+      d.style.width = (r.width + 12) + "px"; d.style.height = (r.height + 12) + "px";
+      d.style.display = "block";
+    },
+    box(r, label) {
+      this.clear();
+      if (!document.documentElement) return;
+      this.place(this.make(label), r);
+    },
+    track(el, label) {
+      this.clear();
+      if (!document.documentElement) return;
+      const d = this.make(label);
+      const tick = () => {
+        if (!el.isConnected) { d.style.display = "none"; }
+        else {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) d.style.display = "none"; else this.place(d, r);
+        }
+        this.raf = requestAnimationFrame(tick);
+      };
+      tick();
     },
     clear() {
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
       document.querySelectorAll("#${HL_ID}").forEach((e) => e.remove());
     },
   };
@@ -38,13 +62,25 @@ export async function installHighlight(target: BrowserContext | Page): Promise<v
   for (const p of pages) await p.evaluate(HL_SCRIPT).catch(() => undefined);
 }
 
-/** Draw a labelled box around the locator's bounding box. It stays in the DOM until clearHighlight. */
+async function waitStable(locator: Locator, timeoutMs = 2000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let prev = await locator.boundingBox();
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 100));
+    const cur = await locator.boundingBox();
+    if (prev && cur && prev.x === cur.x && prev.y === cur.y && prev.width === cur.width && prev.height === cur.height) return;
+    prev = cur;
+  }
+}
+
+/** Draw a labelled box that follows the element (scrolling, re-layout) until clearHighlight; hidden if the element is removed. */
 export async function highlight(page: Page, locator: Locator, label = ""): Promise<void> {
-  await locator.first().scrollIntoViewIfNeeded();
-  const r = await locator.first().boundingBox();
-  if (!r) throw new Error("highlight: locator has no bounding box (not visible?)");
+  const target = locator.first();
+  await target.scrollIntoViewIfNeeded();
+  await waitStable(target);
+  if (!(await target.boundingBox())) throw new Error("highlight: locator has no bounding box (not visible?)");
   await page.evaluate(HL_SCRIPT);
-  await page.evaluate(([rect, text]) => (window as any).__rdkHl.box(rect, text), [r, label] as const);
+  await target.evaluate((el, text) => (window as any).__rdkHl.track(el, text), label);
 }
 
 export async function clearHighlight(page: Page): Promise<void> {
