@@ -112,6 +112,7 @@ export async function startTerm(opts: TermOptions = {}): Promise<TermSession> {
     "-t", "rendererType=dom",
     "-t", `fontSize=${opts.fontSize ?? 20}`,
     "-t", "disableLeaveAlert=true",
+    "-t", "disableResizeOverlay=true",
     ...cmd,
   ];
   const child = spawn("ttyd", args, { stdio: "ignore", cwd: opts.cwd, env: { ...process.env, ...opts.env } });

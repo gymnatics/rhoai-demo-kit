@@ -86,6 +86,16 @@ test.describe.serial("recorder", () => {
     test.describe("act-strip", () => {
       test.use({ rdk: { out: OUT, act: "act-strip", storageState: join(OUT, "none.json") } });
       test("waits for the first prompt, run() returns after output, strip stays free", async ({ page, step }) => {
+        await page.addInitScript(() => {
+          const seen: string[] = [];
+          (window as unknown as { __sizeOverlays: string[] }).__sizeOverlays = seen;
+          new MutationObserver((muts) => {
+            for (const m of muts) for (const n of Array.from(m.addedNodes)) {
+              const t = (n.textContent || "").trim();
+              if (/^\d+x\d+$/.test(t)) seen.push(t);
+            }
+          }).observe(document, { childList: true, subtree: true, characterData: true });
+        });
         const t0 = Date.now();
         const term = await openTerminal(page, { rcFile: slowRc, firstPromptMs: 30000 });
         try {
@@ -104,6 +114,7 @@ test.describe.serial("recorder", () => {
           const box = await page.locator(".xterm-screen").boundingBox();
           expect(box).not.toBeNull();
           expect(box!.y + box!.height).toBeLessThanOrEqual(1080 - CAPTION_STRIP_PX + 1);
+          expect(await page.evaluate(() => (window as unknown as { __sizeOverlays: string[] }).__sizeOverlays)).toEqual([]);
           await term.run("echo last-line", { readMs: 1500 });
           await hold(1500);
           await step("strip-end");
