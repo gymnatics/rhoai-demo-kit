@@ -25,6 +25,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version | head -1
 
+      - name: Install ttyd (terminal recorder tests; they skip when it is unavailable)
+        run: |
+          sudo apt-get install -y --no-install-recommends ttyd || echo "ttyd not available, terminal tests will be skipped"
+          command -v ttyd && ttyd --version || true
+
       - run: npm ci
       - run: npm run build
       - run: npm test
@@ -37,6 +42,9 @@ jobs:
 
       - name: Render pipeline sample
         run: bash tests/render-sample.sh
+
+      - name: Record command tests (stubs)
+        run: bash tests/record.test.sh
 
       - name: Recorder test (local only; ttyd part skipped when ttyd is absent)
         run: npx playwright test tests/recorder.spec.ts

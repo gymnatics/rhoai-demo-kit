@@ -6,6 +6,9 @@ import { redactCmd } from "./redact.js";
 import { renderCmd } from "./render.js";
 import { loginCmd } from "./login.js";
 import { termCmd } from "./term.js";
+import { runsheetCmd, actsCmd } from "./runsheet.js";
+import { snapCmd } from "./snap.js";
+import { recordCmd } from "./record.js";
 
 const USAGE = `rdk - RHOAI demo kit
 
@@ -15,6 +18,9 @@ Usage:
   rdk render   --help
   rdk login [--headed]   log in (env RDK_LOGIN_URL, RDK_LOGIN_USER, RDK_LOGIN_PASSWORD_ENV) and save recording/.auth/state.json
   rdk term [--rc FILE]   start ttyd on 127.0.0.1 for manual inspection
+  rdk runsheet [--storyboard FILE]   Markdown table: act, step, kind, caption, proof point, expect, fallback
+  rdk snap <url...> [--out DIR]      PNG + aria snapshot per URL (uses the rdk login session), to pick selectors
+  rdk record [options]   login, reset, record every act, render, redact (rdk record --help)
 `;
 
 function validateCmd(args: string[]): number {
@@ -54,6 +60,14 @@ async function main(argv: string[]): Promise<number> {
       return loginCmd(rest);
     case "term":
       return termCmd(rest);
+    case "runsheet":
+      return runsheetCmd(rest);
+    case "acts":
+      return actsCmd(rest);
+    case "snap":
+      return snapCmd(rest);
+    case "record":
+      return recordCmd(rest);
     case undefined:
     case "-h":
     case "--help":
