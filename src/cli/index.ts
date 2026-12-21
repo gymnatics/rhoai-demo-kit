@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { validateManifestFile } from "./validate.js";
 import { redactCmd } from "./redact.js";
 import { renderCmd } from "./render.js";
+import { loginCmd } from "./login.js";
+import { termCmd } from "./term.js";
 
 const USAGE = `rdk - RHOAI demo kit
 
@@ -11,7 +13,8 @@ Usage:
   rdk validate [demo.yaml|dir] [--no-fs] [--name NAME] [--tag vX.Y.Z]
   rdk redact   <paths...> | --tracked | --staged
   rdk render   --help
-  rdk login | term       (recorder, planned for v0.2.0)
+  rdk login [--headed]   log in (env RDK_LOGIN_URL, RDK_LOGIN_USER, RDK_LOGIN_PASSWORD_ENV) and save recording/.auth/state.json
+  rdk term [--rc FILE]   start ttyd on 127.0.0.1 for manual inspection
 `;
 
 function validateCmd(args: string[]): number {
@@ -48,9 +51,9 @@ async function main(argv: string[]): Promise<number> {
     case "render":
       return renderCmd(rest);
     case "login":
+      return loginCmd(rest);
     case "term":
-      console.error(`rdk ${cmd}: not available until kit v0.2.0`);
-      return 2;
+      return termCmd(rest);
     case undefined:
     case "-h":
     case "--help":
