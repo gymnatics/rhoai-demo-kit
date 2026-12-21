@@ -78,6 +78,16 @@ test.describe.serial("recorder", () => {
       });
       await page.waitForTimeout(200);
       expect(await gap()).toBeLessThan(2);
+      await page.evaluate(() => {
+        const low = document.createElement("p");
+        low.id = "low"; low.textContent = "near the bottom";
+        low.style.cssText = "position:absolute;top:" + (window.scrollY + window.innerHeight - 60) + "px";
+        document.body.appendChild(low);
+      });
+      await highlight(page, page.locator("#low"), "low");
+      const lowBottom = await page.evaluate(() => document.getElementById("low")!.getBoundingClientRect().bottom);
+      expect(lowBottom).toBeLessThanOrEqual(1080 - CAPTION_STRIP_PX);
+      await highlight(page, page.locator("#host"), "tracked");
       await page.evaluate(() => document.getElementById("host")!.remove());
       await page.waitForTimeout(200);
       expect(await page.evaluate(() => getComputedStyle(document.getElementById("__rdk_highlight__")!).display)).toBe("none");

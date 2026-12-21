@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Highlights stay clear of the caption strip: an element that would sit under the captions (or at the very top) is scrolled to the middle of the viewport before the box is drawn.
+
 ## 0.3.2
 
 - Highlights follow their element: the box is repositioned every animation frame (scrolling, re-layout, content inserted above), is drawn only once the element's position is stable, and hides if the element is removed. Previously the box kept the position from the moment it was drawn, so it drifted on auto-refreshing pages such as log views.
