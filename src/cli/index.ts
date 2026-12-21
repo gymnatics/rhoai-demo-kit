@@ -3,6 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { validateManifestFile } from "./validate.js";
 import { redactCmd } from "./redact.js";
+import { renderCmd } from "./render.js";
 
 const USAGE = `rdk - RHOAI demo kit
 
@@ -44,6 +45,8 @@ async function main(argv: string[]): Promise<number> {
       return validateCmd(rest);
     case "redact":
       return redactCmd(rest);
+    case "render":
+      return renderCmd(rest);
     case "login":
     case "term":
       console.error(`rdk ${cmd}: not available until kit v0.2.0`);

@@ -21,7 +21,9 @@
     "build": "tsc",
     "prepare": "tsc",
     "test": "tsc && tsc -p tsconfig.test.json && node --test dist-test/tests/*.test.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:redact": "bash tests/redact.test.sh",
+    "test:render": "bash tests/render-sample.sh"
   },
   "peerDependencies": {
     "@playwright/test": "~1.66.0"
