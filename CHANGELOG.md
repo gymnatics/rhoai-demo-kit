@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Terminal acts: disable ttyd's resize overlay (a "157x36"-style box appeared when the terminal is resized for the caption strip). The recorder test records any size overlay shown during `openTerminal` and fails on one.
+
 ## 0.3.0
 
 - `openTerminal(page, {rcFile, cwd, env, firstPromptMs, fontSize, reserveBottomPx})` returns
