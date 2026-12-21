@@ -1,0 +1,40 @@
+{
+  "name": "@gymnatics/rhoai-demo-kit",
+  "version": "0.1.0",
+  "description": "Schema, validator, redaction gate and render pipeline for RHOAI demo repositories",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "rdk": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "bin",
+    "render",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc",
+    "test": "tsc && tsc -p tsconfig.test.json && node --test dist-test/tests/*.test.js",
+    "lint": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@playwright/test": "~1.66.0"
+  },
+  "dependencies": {
+    "@fontsource/red-hat-display": "^5.2.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "~1.66.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}
