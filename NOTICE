@@ -1,0 +1,17 @@
+rhoai-demo-kit
+Copyright 2026 gymnatics contributors. Licensed under the Apache License 2.0 (see LICENSE).
+
+Third-party components
+----------------------
+Red Hat Display font (via the npm package @fontsource/red-hat-display)
+  Copyright 2021 The Red Hat Display Project Authors
+  (https://github.com/RedHatOfficial/RedHatFont)
+  Licensed under the SIL Open Font License, Version 1.1
+  (https://openfontlicense.org). The font is embedded into the title, end and
+  caption cards that `rdk render` rasterises to PNG; it is not modified.
+
+No Red Hat logo or other trademark artwork is included in this repository.
+`rdk render --logo FILE` can add a logo from a local path at render time only.
+
+Runtime dependencies (installed from npm, each under its own license):
+  ajv, ajv-formats (MIT), yaml (ISC), @playwright/test (Apache-2.0, peer dependency).
