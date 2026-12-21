@@ -1,0 +1,104 @@
+# Reusable CI for demo repositories. Call it from the demo's ci.yml:
+#
+#   jobs:
+#     ci:
+#       uses: gymnatics/rhoai-demo-kit/.github/workflows/demo-ci.yml@v0.1.0
+#       permissions:
+#         contents: read
+#
+# Offline only: no cluster access, no live tests.
+name: demo-ci
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: Node.js version used for rdk, tsc and Playwright
+        type: string
+        default: "22"
+      kustomize-version:
+        description: kustomize release used for `kustomize build`
+        type: string
+        default: "5.8.0"
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+
+      - name: Install pinned kustomize
+        env:
+          KUSTOMIZE_VERSION: ${{ inputs.kustomize-version }}
+        run: |
+          set -euo pipefail
+          v="$KUSTOMIZE_VERSION"
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${v}/kustomize_v${v}_linux_amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" kustomize
+          sudo install -m 0755 "$RUNNER_TEMP/kustomize" /usr/local/bin/kustomize
+          kustomize version
+
+      - name: npm ci
+        run: npm ci
+
+      - name: bash -n on every shell script
+        run: |
+          set -euo pipefail
+          git ls-files -z '*.sh' | xargs -0 -r -n1 bash -n
+
+      - name: shellcheck
+        run: |
+          set -euo pipefail
+          git ls-files -z '*.sh' | xargs -0 -r shellcheck -S warning
+
+      - name: kustomize build every manifests/ kustomization
+        run: |
+          set -euo pipefail
+          if [ -d manifests ]; then
+            find manifests -name kustomization.yaml -print0 | while IFS= read -r -d '' f; do
+              d="$(dirname "$f")"
+              echo "kustomize build $d"
+              kustomize build "$d" > /dev/null
+            done
+          fi
+
+      - name: deploy.sh render (offline)
+        run: |
+          set -euo pipefail
+          if [ -f deploy.sh ]; then
+            DEMO_OFFLINE=true DEMO_APPS_DOMAIN=apps.example.com bash ./deploy.sh render > /dev/null
+          fi
+
+      - name: rdk validate (tag must equal demo.yaml version on tag builds)
+        run: npx rdk validate
+
+      - name: PRD.md and Decisions.md must not be tracked
+        run: |
+          set -euo pipefail
+          tracked="$(git ls-files PRD.md Decisions.md prd.md decisions.md)"
+          if [ -n "$tracked" ]; then
+            echo "tracked planning docs: $tracked" >&2
+            exit 1
+          fi
+
+      - name: rdk redact --tracked
+        run: npx rdk redact --tracked
+
+      - name: TypeScript and Playwright spec listing
+        run: |
+          set -euo pipefail
+          if [ -f tsconfig.json ]; then npx tsc --noEmit; fi
+          if [ -f playwright.config.ts ]; then npx playwright test --list; fi
+
+      - name: Offline tests
+        run: |
+          set -euo pipefail
+          if [ -f tests/offline/run.sh ]; then bash tests/offline/run.sh; fi

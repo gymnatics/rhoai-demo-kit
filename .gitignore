@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+recording/out/
+recording/.auth/
+*.mp4
+*.webm
+*.mov
+*.srt
+.DS_Store
+*.log
+dist-test/

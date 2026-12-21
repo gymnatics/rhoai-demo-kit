@@ -1,0 +1,16 @@
+schemaVersion: 1
+name: noentry
+version: 0.1.0
+description: fixture demo
+rhoai: {min: "3.5", max_tested: "3.6", tested: ["3.5", "3.6"]}
+features: [{name: fixture, tier: GA}]
+prereqs:
+  dsc_components: [dashboard]
+  operators: []
+gpu: {count: 0}
+namespaces: [noentry-ns]
+secrets_required: []
+entrypoints:
+  deploy: [missing.sh, deploy]
+  verify: [deploy.sh, verify]
+  cleanup: [deploy.sh, cleanup]

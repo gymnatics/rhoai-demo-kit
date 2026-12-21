@@ -1,0 +1,20 @@
+schemaVersion: 1
+name: openshell-sandbox
+version: 0.1.0
+description: OpenShell sandbox blocks a prompt-injection jailbreak of a coding agent
+rhoai: {min: "3.6", max_tested: "3.6", tested: ["3.6"]}
+features: [{name: openshell, tier: TP}, {name: agent-sandbox-operator, tier: TP}]
+prereqs:
+  dsc_components: [dashboard]
+  operators: []
+  model: {tool_calling: true, min_ctx: 32768}
+gpu: {count: 0}
+namespaces: [openshell-demo]
+secrets_required: []
+entrypoints:
+  deploy:  [deploy.sh, deploy]
+  verify:  [deploy.sh, verify]
+  cleanup: [deploy.sh, cleanup]
+  status:  [deploy.sh, status]
+  render:  [deploy.sh, render]
+recording: {storyboard: recording/storyboard.yaml}

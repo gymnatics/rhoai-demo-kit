@@ -1,0 +1,16 @@
+schemaVersion: 1
+name: floatmin
+version: 0.1.0
+description: fixture demo
+rhoai: {min: 3.10}
+features: [{name: fixture, tier: GA}]
+prereqs:
+  dsc_components: [dashboard]
+  operators: []
+gpu: {count: 0}
+namespaces: [floatmin-ns]
+secrets_required: []
+entrypoints:
+  deploy: [deploy.sh, deploy]
+  verify: [deploy.sh, verify]
+  cleanup: [deploy.sh, cleanup]
