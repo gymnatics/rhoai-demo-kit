@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- Recorder, exported as `@gymnatics/rhoai-demo-kit/recorder` with type declarations:
+  storyboard loader and timeline logger, `hold`/`typeHuman` beats, `highlight`/`clearHighlight`
+  overlay, text and credential masking (`installMask`, `maskText`), generic OIDC/Keycloak form
+  `login` (password only from an environment variable, storageState under `recording/.auth/`),
+  `startTerm` (ttyd on 127.0.0.1) and a Playwright `test` fixture that records 1920x1080 video,
+  writes `recording/out/timeline/<act>.json` and DOM snapshots `recording/out/dom/<step>.txt`.
+- `rdk login [--headed]` and `rdk term [--rc FILE]` are implemented (no longer "not available").
+- `tests/recorder.spec.ts` (`npm run test:recorder`): local-only recording test.
+
 ## 0.1.0
 
 - `demo.yaml` JSON Schema (`schema/demo.schema.json`), a strict superset of the
