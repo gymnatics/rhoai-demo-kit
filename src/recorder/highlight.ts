@@ -1,5 +1,6 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { hold } from "./beats.js";
+import { CAPTION_STRIP_PX } from "./layout.js";
 
 const HL_ID = "__rdk_highlight__";
 
@@ -77,6 +78,11 @@ async function waitStable(locator: Locator, timeoutMs = 2000): Promise<void> {
 export async function highlight(page: Page, locator: Locator, label = ""): Promise<void> {
   const target = locator.first();
   await target.scrollIntoViewIfNeeded();
+  const vh = page.viewportSize()?.height ?? 1080;
+  const r0 = await target.boundingBox();
+  if (r0 && (r0.y + r0.height > vh - CAPTION_STRIP_PX - 20 || r0.y < 40)) {
+    await target.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest" }));
+  }
   await waitStable(target);
   if (!(await target.boundingBox())) throw new Error("highlight: locator has no bounding box (not visible?)");
   await page.evaluate(HL_SCRIPT);
